@@ -37,6 +37,14 @@
 </div>
 
 <div class="card">
+  <label>Medicamento
+    <select id="medicamento">
+      <option value="midazolam">Midazolam</option>
+      <option value="fentanilo">Fentanilo</option>
+      <option value="otro">Otro (escribir en Protocolo)</option>
+    </select>
+  </label>
+
   <label>Ampollas por preparación <small>(cambie este número si está concentrando)</small>
     <input type="text" inputmode="numeric" id="nAmp" value="2">
   </label>
@@ -50,11 +58,7 @@
   </label>
 
   <details>
-    <summary>Protocolo (solo cambiar si es necesario)</summary>
-
-    <label>Medicamento <small>(solo para identificarlo)</small>
-      <input type="text" id="medicamento" placeholder="Ej: Midazolam">
-    </label>
+    <summary>Protocolo (se llena solo al elegir el medicamento)</summary>
 
     <label>Unidad de las ampollas
       <select id="unidad">
@@ -67,7 +71,7 @@
       <input type="text" inputmode="decimal" id="mgAmp" value="50">
     </label>
 
-    <label>Volumen de cada ampolla (ml)
+    <label>Volumen de cada ampolla (ml) <small>(si lo deja vacío, no calcula el diluyente)</small>
       <input type="text" inputmode="decimal" id="mlAmp" value="10">
     </label>
 
@@ -89,6 +93,13 @@
 <script>
   const $ = id => document.getElementById(id);
 
+  // Protocolos por medicamento. Son solo números de su protocolo; se pueden cambiar en "Protocolo".
+  const PROTOCOLOS = {
+    midazolam: { unidad: 'mg', mgAmp: '50', mlAmp: '10', nAmp: '2', volTotal: '100' },
+    fentanilo: { unidad: 'mg', mgAmp: '0.5', mlAmp: '', nAmp: '2', volTotal: '100' },
+    otro:      null
+  };
+
   function leer(id) {
     const texto = $(id).value.trim().replace(',', '.');
     if (texto === '') return null;
@@ -103,12 +114,28 @@
   // Evita que 3.0000000001 se convierta en 4 al redondear hacia arriba
   const techo = x => Math.ceil(x - 1e-9);
 
-  $('unidad').addEventListener('change', actualizarUnidades);
   function actualizarUnidades() {
     const u = $('unidad').value;
     document.querySelectorAll('.u').forEach(el => el.textContent = u);
   }
-  actualizarUnidades();
+
+  function aplicarProtocolo() {
+    const p = PROTOCOLOS[$('medicamento').value];
+    if (p) {
+      $('unidad').value = p.unidad;
+      $('mgAmp').value = p.mgAmp;
+      $('mlAmp').value = p.mlAmp;
+      $('nAmp').value = p.nAmp;
+      $('volTotal').value = p.volTotal;
+    }
+    actualizarUnidades();
+    $('resultado').style.display = 'none';
+    $('error').textContent = '';
+  }
+
+  $('medicamento').addEventListener('change', aplicarProtocolo);
+  $('unidad').addEventListener('change', actualizarUnidades);
+  aplicarProtocolo();
 
   function calcular() {
     const error = $('error');
@@ -116,24 +143,31 @@
     error.textContent = '';
     resultado.style.display = 'none';
 
-    const mlAmp = leer('mlAmp');
     const nAmp = leer('nAmp');
     const volTotal = leer('volTotal');
+    const mlAmp = leer('mlAmp');   // puede quedar vacío
     const flujo = leer('flujo');
     const horas = leer('horas');
 
-    if (!(mlAmp > 0) || !(nAmp > 0) || !Number.isInteger(nAmp)) {
-      error.textContent = 'Revise el volumen de la ampolla (mayor que 0) y las ampollas por preparación (número entero).';
+    if (!(nAmp > 0) || !Number.isInteger(nAmp)) {
+      error.textContent = 'Las ampollas por preparación deben ser un número entero mayor que 0.';
       return;
     }
     if (!(volTotal > 0)) {
       error.textContent = 'Revise el volumen total de la preparación (mayor que 0).';
       return;
     }
-    const dil = volTotal - nAmp * mlAmp;
-    if (dil < 0) {
-      error.textContent = `Las ${nAmp} ampollas ocupan ${fmt(nAmp * mlAmp)} ml, más que el volumen total de ${fmt(volTotal)} ml.`;
+    if (mlAmp !== null && (Number.isNaN(mlAmp) || mlAmp <= 0)) {
+      error.textContent = 'Revise el volumen de cada ampolla (mayor que 0), o déjelo vacío.';
       return;
+    }
+    let dil = null;
+    if (mlAmp !== null) {
+      dil = volTotal - nAmp * mlAmp;
+      if (dil < 0) {
+        error.textContent = `Las ${nAmp} ampollas ocupan ${fmt(nAmp * mlAmp)} ml, más que el volumen total de ${fmt(volTotal)} ml.`;
+        return;
+      }
     }
     if (!(flujo > 0)) {
       error.textContent = 'Escriba el flujo de la bomba (mayor que 0).';
@@ -149,8 +183,10 @@
     const prepsTurno = techo(volumenTurno / volTotal);
     const ampollasTurno = prepsTurno * nAmp;
 
+    const textoDil = dil === null ? 'Indique el volumen de la ampolla' : `${fmt(dil)} ml`;
+
     const filas = [
-      ['Diluyente a agregar a cada preparación', `${fmt(dil)} ml`],
+      ['Diluyente a agregar a cada preparación', textoDil],
       ['Cada preparación dura', `${fmt(horasPorPrep, 1)} horas`],
       ['Volumen total a infundir en el turno', `${fmt(volumenTurno)} ml`],
       ['Preparaciones necesarias en el turno', `${prepsTurno}`],
