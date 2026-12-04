@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Calculadora de ampollas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6feb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ampollas">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; padding: 16px; background: #f5f7fa; color: #1d2433; }
   h1 { font-size: 1.4rem; margin: 8px 0 12px; }
@@ -147,6 +152,12 @@
     $('filas').innerHTML = html;
 
     resultado.style.display = 'block';
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
   }
 </script>
 </body>

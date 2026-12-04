@@ -28,3 +28,12 @@ La calculadora no calcula dosis ni recomienda cantidades de medicamento.
 - Verifique las cifras con el farmacéutico o el médico antes de preparar o conectar la infusión.
 - Revise las unidades (mg o mcg) antes de calcular. 1 mg = 1000 mcg.
 - Si no está segura de un resultado, no lo use y consulte al equipo de salud.
+
+## Instalar en el celular (PWA)
+
+La calculadora se puede instalar como aplicación y usar sin internet después de la primera carga. Para que el celular la instale, debe abrirse desde una dirección **https**, por ejemplo con GitHub Pages:
+
+1. En GitHub, entre a **Settings → Pages**, elija la rama `main` y la carpeta `/ (root)`, y guarde.
+2. Abra la dirección que indique GitHub Pages en el navegador del celular.
+3. En Android (Chrome): menú ⋮ → **Instalar aplicación** o **Agregar a la pantalla principal**.
+4. En iPhone (Safari): botón de compartir → **Agregar a pantalla de inicio**.
