@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de ampollas</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; padding: 16px; background: #f5f7fa; color: #1d2433; }
+  h1 { font-size: 1.4rem; margin: 8px 0 12px; }
+  .card { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  label { display: block; margin-top: 12px; font-size: .9rem; font-weight: 600; }
+  label small { font-weight: 400; color: #666; }
+  input, select { width: 100%; padding: 9px; font-size: 1rem; margin-top: 4px; box-sizing: border-box; border: 1px solid #bbb; border-radius: 6px; }
+  button { margin-top: 16px; width: 100%; padding: 12px; font-size: 1rem; background: #1f6feb; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+  .warn { background: #fff4e5; border-left: 4px solid #f59e0b; padding: 10px 12px; font-size: .88rem; border-radius: 6px; line-height: 1.4; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  td { padding: 8px 4px; border-bottom: 1px solid #eee; font-size: .95rem; }
+  td.v { text-align: right; font-weight: 700; white-space: nowrap; }
+  tr.destacada td { background: #eef5ff; font-size: 1.05rem; }
+  .aviso { margin-top: 12px; padding: 10px; border-radius: 6px; font-size: .9rem; }
+  .aviso.ok { background: #e8f7ee; color: #15603a; }
+  .aviso.alerta { background: #fdecec; color: #9b1c1c; }
+  .error { color: #9b1c1c; font-weight: 600; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<h1>Calculadora de ampollas</h1>
+
+<div class="warn">
+  Esta herramienta solo hace operaciones matemáticas con los números que usted escribe.
+  <b>No calcula ni recomienda dosis.</b> Verifique siempre cada cifra con el médico y el
+  farmacéutico antes de preparar o conectar una infusión. Midazolam y fentanilo son medicamentos
+  de alto riesgo: no los prepare ni cambie el flujo sin entrenamiento y supervisión profesional.
+</div>
+
+<div class="card">
+  <label>Medicamento <small>(solo para identificarlo)</small>
+    <input type="text" id="medicamento" placeholder="Ej: Midazolam">
+  </label>
+
+  <label>Unidad de las ampollas
+    <select id="unidad">
+      <option value="mg">mg</option>
+      <option value="mcg">mcg</option>
+    </select>
+  </label>
+
+  <label>Contenido de cada ampolla (<span class="u">mg</span>)
+    <input type="text" inputmode="decimal" id="mgAmp" placeholder="Ej: 50">
+  </label>
+
+  <label>Volumen de cada ampolla (ml)
+    <input type="text" inputmode="decimal" id="mlAmp" placeholder="Ej: 10">
+  </label>
+
+  <label>Ampollas por preparación
+    <input type="text" inputmode="numeric" id="nAmp" placeholder="Ej: 2">
+  </label>
+
+  <label>Diluyente agregado (ml) <small>(ej. suero fisiológico; 0 si no hay)</small>
+    <input type="text" inputmode="decimal" id="dil" placeholder="Ej: 80">
+  </label>
+
+  <label>Flujo de la bomba (ml/h)
+    <input type="text" inputmode="decimal" id="flujo" placeholder="Ej: 2">
+  </label>
+
+  <label>Dosis indicada por el médico (<span class="u">mg</span>/h) <small>(opcional, para comparar)</small>
+    <input type="text" inputmode="decimal" id="dosisIndicada" placeholder="Ej: 1">
+  </label>
+
+  <button onclick="calcular()">Calcular</button>
+  <div id="error" class="error"></div>
+</div>
+
+<div class="card" id="resultado" style="display:none">
+  <table>
+    <tbody id="filas"></tbody>
+  </table>
+  <div id="comparacion"></div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  function leer(id) {
+    const texto = $(id).value.trim().replace(',', '.');
+    if (texto === '') return null;
+    const n = Number(texto);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function fmt(n, decimales = 2) {
+    return Number(n).toLocaleString('es', { maximumFractionDigits: decimales, minimumFractionDigits: 0 });
+  }
+
+  // Evita que 3.0000000001 se convierta en 4 al redondear hacia arriba
+  const techo = x => Math.ceil(x - 1e-9);
+
+  $('unidad').addEventListener('change', actualizarUnidades);
+  function actualizarUnidades() {
+    const u = $('unidad').value;
+    document.querySelectorAll('.u').forEach(el => el.textContent = u);
+  }
+  actualizarUnidades();
+
+  function calcular() {
+    const error = $('error');
+    const resultado = $('resultado');
+    error.textContent = '';
+    resultado.style.display = 'none';
+
+    const u = $('unidad').value;
+    const mgAmp = leer('mgAmp');
+    const mlAmp = leer('mlAmp');
+    const nAmp = leer('nAmp');
+    const dil = leer('dil') ?? 0;
+    const flujo = leer('flujo');
+    const dosisIndicada = leer('dosisIndicada');
+
+    if (!(mgAmp > 0) || !(mlAmp > 0) || !(nAmp > 0) || !Number.isInteger(nAmp)) {
+      error.textContent = 'Revise: contenido y volumen de la ampolla deben ser mayores que 0, y las ampollas por preparación un número entero.';
+      return;
+    }
+    if (Number.isNaN(dil) || dil < 0) {
+      error.textContent = 'El diluyente debe ser 0 o un número positivo.';
+      return;
+    }
+    if (!(flujo > 0)) {
+      error.textContent = 'Escriba el flujo de la bomba (mayor que 0).';
+      return;
+    }
+    if (dosisIndicada !== null && (Number.isNaN(dosisIndicada) || dosisIndicada < 0)) {
+      error.textContent = 'La dosis indicada debe ser un número válido.';
+      return;
+    }
+
+    // Cálculos
+    const cantidadTotal = nAmp * mgAmp;             // mg (o mcg) en una preparación
+    const volumenPrep = nAmp * mlAmp + dil;         // ml de la preparación completa
+    const concentracion = cantidadTotal / volumenPrep;
+    const dosisPorHora = concentracion * flujo;     // mg/h que recibe el paciente
+    const horasPorPrep = volumenPrep / flujo;       // cuánto dura una preparación
+    const volumen24 = flujo * 24;                   // ml en 24 h
+    const prepsPor24 = techo(volumen24 / volumenPrep);
+    const ampollasPor24 = prepsPor24 * nAmp;
+    const cantidad24 = dosisPorHora * 24;
+
+    const filas = [
+      ['Cantidad de medicamento por preparación', `${fmt(cantidadTotal)} ${u}`],
+      ['Volumen total de la preparación', `${fmt(volumenPrep)} ml`],
+      ['Concentración', `${fmt(concentracion, 3)} ${u}/ml`],
+      ['Dosis que recibe por hora', `${fmt(dosisPorHora, 3)} ${u}/h`],
+      ['Cada preparación dura', `${fmt(horasPorPrep, 1)} horas`],
+      ['Preparaciones necesarias en 24 h', `${prepsPor24}`],
+      ['Volumen total a infundir en 24 h', `${fmt(volumen24)} ml`],
+      ['Medicamento total en 24 h', `${fmt(cantidad24, 3)} ${u}`],
+    ];
+
+    let html = filas.map(([a, b]) => `<tr><td>${a}</td><td class="v">${b}</td></tr>`).join('');
+    html += `<tr class="destacada"><td><b>Ampollas necesarias para 24 h</b></td><td class="v">${ampollasPor24}</td></tr>`;
+    $('filas').innerHTML = html;
+
+    const med = $('medicamento').value.trim();
+    const comp = $('comparacion');
+    if (dosisIndicada !== null) {
+      const diferencia = dosisPorHora - dosisIndicada;
+      const tolerancia = Math.max(dosisIndicada * 0.01, 0.0005);
+      if (Math.abs(diferencia) <= tolerancia) {
+        comp.innerHTML = `<div class="aviso ok">La dosis que da este flujo (${fmt(dosisPorHora, 3)} ${u}/h) coincide con la indicada.</div>`;
+      } else {
+        comp.innerHTML = `<div class="aviso alerta">La dosis que da este flujo es ${fmt(dosisPorHora, 3)} ${u}/h, y la indicada es ${fmt(dosisIndicada, 3)} ${u}/h. Hay una diferencia de ${fmt(Math.abs(diferencia), 3)} ${u}/h. Revise con el médico o el farmacéutico antes de continuar.</div>`;
+      }
+    } else {
+      comp.innerHTML = '';
+    }
+
+    resultado.style.display = 'block';
+    resultado.dataset.medicamento = med;
+  }
+</script>
+</body>
+</html>
