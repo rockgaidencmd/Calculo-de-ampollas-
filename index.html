@@ -47,7 +47,7 @@
   }
   .barra h1 { font-size: 1.05rem; margin: 0; font-weight: 700; letter-spacing: .2px; }
   .btn-instalar {
-    display: none;
+    display: inline-flex;
     align-items: center; gap: 6px;
     padding: 7px 12px; border-radius: 999px;
     background: #fff; color: var(--azul-oscuro);
@@ -147,7 +147,7 @@
 <body>
 
 <header class="barra">
-  <button type="button" class="btn-instalar" id="btnInstalar">
+  <button type="button" class="btn-instalar visible" id="btnInstalar">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
     Instalar
   </button>
@@ -156,11 +156,10 @@
 
 <div class="modal-fondo" id="modalIos">
   <div class="modal">
-    <h3>Instalar en iPhone</h3>
-    <ol>
-      <li>Toque el botón de compartir <b>(cuadro con flecha)</b> en Safari.</li>
-      <li>Elija <b>Agregar a pantalla de inicio</b>.</li>
-    </ol>
+    <h3>Cómo instalar</h3>
+    <p><b>Android (Chrome):</b> menú ⋮ → <b>Instalar aplicación</b> o <b>Agregar a la pantalla principal</b>.</p>
+    <p><b>iPhone (Safari):</b> botón compartir (cuadro con flecha) → <b>Agregar a pantalla de inicio</b>.</p>
+    <p style="color:#6b7487;font-size:.85rem">Si no aparece la opción, abra la calculadora desde su dirección https (GitHub Pages), no desde un archivo.</p>
     <button type="button" id="cerrarIos">Entendido</button>
   </div>
 </div>
@@ -378,19 +377,15 @@
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     eventoInstalar = e;
-    if (!yaInstalada) $('btnInstalar').classList.add('visible');
   });
 
-  if (esIos && !yaInstalada) {
-    $('btnInstalar').classList.add('visible');
-  }
+  if (yaInstalada) $('btnInstalar').classList.remove('visible');
 
   $('btnInstalar').addEventListener('click', async () => {
     if (eventoInstalar) {
       eventoInstalar.prompt();
       await eventoInstalar.userChoice;
       eventoInstalar = null;
-      $('btnInstalar').classList.remove('visible');
     } else {
       $('modalIos').classList.add('visible');
     }
