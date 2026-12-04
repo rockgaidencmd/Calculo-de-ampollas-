@@ -18,6 +18,8 @@
   input, select { width: 100%; padding: 9px; font-size: 1rem; margin-top: 4px; box-sizing: border-box; border: 1px solid #bbb; border-radius: 6px; }
   button { margin-top: 16px; width: 100%; padding: 12px; font-size: 1rem; background: #1f6feb; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
   .warn { background: #fff4e5; border-left: 4px solid #f59e0b; padding: 10px 12px; font-size: .88rem; border-radius: 6px; line-height: 1.4; }
+  details { margin-top: 16px; border-top: 1px solid #eee; padding-top: 10px; }
+  summary { font-size: .9rem; color: #1f6feb; cursor: pointer; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; }
   td { padding: 8px 4px; border-bottom: 1px solid #eee; font-size: .95rem; }
   td.v { text-align: right; font-weight: 700; white-space: nowrap; }
@@ -35,31 +37,8 @@
 </div>
 
 <div class="card">
-  <label>Medicamento <small>(solo para identificarlo)</small>
-    <input type="text" id="medicamento" placeholder="Ej: Midazolam">
-  </label>
-
-  <label>Unidad de las ampollas
-    <select id="unidad">
-      <option value="mg">mg</option>
-      <option value="mcg">mcg</option>
-    </select>
-  </label>
-
-  <label>Contenido de cada ampolla (<span class="u">mg</span>)
-    <input type="text" inputmode="decimal" id="mgAmp" placeholder="Ej: 50">
-  </label>
-
-  <label>Volumen de cada ampolla (ml)
-    <input type="text" inputmode="decimal" id="mlAmp" placeholder="Ej: 10">
-  </label>
-
-  <label>Ampollas por preparación
-    <input type="text" inputmode="numeric" id="nAmp" placeholder="Ej: 2">
-  </label>
-
-  <label>Diluyente agregado (ml) <small>(0 si no hay)</small>
-    <input type="text" inputmode="decimal" id="dil" placeholder="Ej: 80">
+  <label>Ampollas por preparación <small>(cambie este número si está concentrando)</small>
+    <input type="text" inputmode="numeric" id="nAmp" value="2">
   </label>
 
   <label>Flujo de la bomba (ml/h)
@@ -69,6 +48,33 @@
   <label>Horas de su turno
     <input type="text" inputmode="decimal" id="horas" placeholder="Ej: 12">
   </label>
+
+  <details>
+    <summary>Protocolo (solo cambiar si es necesario)</summary>
+
+    <label>Medicamento <small>(solo para identificarlo)</small>
+      <input type="text" id="medicamento" placeholder="Ej: Midazolam">
+    </label>
+
+    <label>Unidad de las ampollas
+      <select id="unidad">
+        <option value="mg" selected>mg</option>
+        <option value="mcg">mcg</option>
+      </select>
+    </label>
+
+    <label>Contenido de cada ampolla (<span class="u">mg</span>)
+      <input type="text" inputmode="decimal" id="mgAmp" value="50">
+    </label>
+
+    <label>Volumen de cada ampolla (ml)
+      <input type="text" inputmode="decimal" id="mlAmp" value="10">
+    </label>
+
+    <label>Volumen total de la preparación (ml) <small>(ampollas + diluyente)</small>
+      <input type="text" inputmode="decimal" id="volTotal" value="100">
+    </label>
+  </details>
 
   <button onclick="calcular()">Calcular</button>
   <div id="error" class="error"></div>
@@ -110,19 +116,23 @@
     error.textContent = '';
     resultado.style.display = 'none';
 
-    const mgAmp = leer('mgAmp');
     const mlAmp = leer('mlAmp');
     const nAmp = leer('nAmp');
-    const dil = leer('dil') ?? 0;
+    const volTotal = leer('volTotal');
     const flujo = leer('flujo');
     const horas = leer('horas');
 
-    if (!(mgAmp > 0) || !(mlAmp > 0) || !(nAmp > 0) || !Number.isInteger(nAmp)) {
-      error.textContent = 'Revise: contenido y volumen de la ampolla deben ser mayores que 0, y las ampollas por preparación un número entero.';
+    if (!(mlAmp > 0) || !(nAmp > 0) || !Number.isInteger(nAmp)) {
+      error.textContent = 'Revise el volumen de la ampolla (mayor que 0) y las ampollas por preparación (número entero).';
       return;
     }
-    if (Number.isNaN(dil) || dil < 0) {
-      error.textContent = 'El diluyente debe ser 0 o un número positivo.';
+    if (!(volTotal > 0)) {
+      error.textContent = 'Revise el volumen total de la preparación (mayor que 0).';
+      return;
+    }
+    const dil = volTotal - nAmp * mlAmp;
+    if (dil < 0) {
+      error.textContent = `Las ${nAmp} ampollas ocupan ${fmt(nAmp * mlAmp)} ml, más que el volumen total de ${fmt(volTotal)} ml.`;
       return;
     }
     if (!(flujo > 0)) {
@@ -134,14 +144,13 @@
       return;
     }
 
-    const volumenPrep = nAmp * mlAmp + dil;         // ml de una preparación
-    const horasPorPrep = volumenPrep / flujo;       // cuánto dura una preparación
+    const horasPorPrep = volTotal / flujo;          // cuánto dura una preparación
     const volumenTurno = flujo * horas;             // ml a infundir en el turno
-    const prepsTurno = techo(volumenTurno / volumenPrep);
+    const prepsTurno = techo(volumenTurno / volTotal);
     const ampollasTurno = prepsTurno * nAmp;
 
     const filas = [
-      ['Volumen de cada preparación', `${fmt(volumenPrep)} ml`],
+      ['Diluyente a agregar a cada preparación', `${fmt(dil)} ml`],
       ['Cada preparación dura', `${fmt(horasPorPrep, 1)} horas`],
       ['Volumen total a infundir en el turno', `${fmt(volumenTurno)} ml`],
       ['Preparaciones necesarias en el turno', `${prepsTurno}`],
